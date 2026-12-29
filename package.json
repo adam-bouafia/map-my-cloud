@@ -1,0 +1,382 @@
+{
+  "name": "map-my-cloud",
+  "displayName": "Map My Cloud: Cost Calculator",
+  "description": "A map of the Azure, AWS and Google Cloud infrastructure in your Terraform, Bicep or ARM code, with its cost per month. Data: when you open or save such a file, open the map or change a setting, it asks prices.azure.com (Microsoft, United States) by itself for Azure prices and the exchange rate. It sends service, region, currency and size names, no code. Microsoft sees your IP address, which is not anonymised; how long it is kept is in its privacy statement (privacy.microsoft.com). The answers stay on your computer and are used for seven days; the author receives nothing. You can turn it off.",
+  "version": "0.1.0",
+  "publisher": "adam-bouafia",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/adam-bouafia/map-my-cloud"
+  },
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "terraform",
+    "azure",
+    "aws",
+    "google cloud",
+    "gcp",
+    "cost",
+    "pricing",
+    "diagram",
+    "infrastructure",
+    "architecture",
+    "security",
+    "finops",
+    "bicep",
+    "arm template"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "icons": {
+      "map-my-cloud": {
+        "description": "Map My Cloud",
+        "default": {
+          "fontPath": "media/fonts/map-my-cloud.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "map-my-cloud-on": {
+        "description": "On",
+        "default": {
+          "fontPath": "media/fonts/map-my-cloud.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "map-my-cloud-off": {
+        "description": "Off",
+        "default": {
+          "fontPath": "media/fonts/map-my-cloud.woff",
+          "fontCharacter": "\\E003"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "map-my-cloud.open",
+        "title": "Show map",
+        "category": "Map My Cloud",
+        "icon": {
+          "light": "media/toolbar-light.svg",
+          "dark": "media/toolbar-dark.svg"
+        }
+      },
+      {
+        "command": "map-my-cloud.openHere",
+        "title": "Show on the map",
+        "category": "Map My Cloud"
+      },
+      {
+        "command": "map-my-cloud.savePng",
+        "title": "Save map as PNG",
+        "category": "Map My Cloud"
+      },
+      {
+        "command": "map-my-cloud.saveSvg",
+        "title": "Save map as SVG",
+        "category": "Map My Cloud"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "when": "explorerResourceIsFolder",
+          "command": "map-my-cloud.openHere",
+          "group": "navigation@90"
+        },
+        {
+          "when": "resourceExtname =~ /^\\.(tf|tfvars|bicep|bicepparam)$/ || resourceLangId == arm-template || resourceExtname == .json && resourceFilename =~ /deploy|template|param|\\.tfvars\\./i",
+          "command": "map-my-cloud.openHere",
+          "group": "navigation@90"
+        }
+      ],
+      "editor/title": [
+        {
+          "when": "config.mapMyCloud.icons.editor && (resourceExtname =~ /^\\.(tf|tfvars|bicep|bicepparam)$/ || resourceLangId == arm-template || resourceExtname == .json && resourceFilename =~ /deploy|template|param|\\.tfvars\\./i)",
+          "command": "map-my-cloud.open",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "map-my-cloud.openHere",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": [
+      {
+        "title": "Prices",
+        "properties": {
+          "mapMyCloud.cost.currency": {
+            "type": "string",
+            "default": "USD",
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP",
+              "CHF",
+              "SEK",
+              "NOK",
+              "DKK",
+              "PLN",
+              "CZK",
+              "CAD",
+              "AUD",
+              "NZD",
+              "JPY",
+              "INR",
+              "CNY",
+              "KRW",
+              "TWD",
+              "SGD",
+              "BRL",
+              "ZAR",
+              "TND"
+            ],
+            "enumDescriptions": [
+              "US dollar",
+              "Euro",
+              "British pound",
+              "Swiss franc",
+              "Swedish krona",
+              "Norwegian krone",
+              "Danish krone",
+              "Polish zloty",
+              "Czech koruna",
+              "Canadian dollar",
+              "Australian dollar",
+              "New Zealand dollar",
+              "Japanese yen",
+              "Indian rupee",
+              "Chinese yuan",
+              "Korean won",
+              "New Taiwan dollar",
+              "Singapore dollar",
+              "Brazilian real",
+              "South African rand",
+              "Tunisian dinar"
+            ],
+            "description": "Currency",
+            "order": 0
+          },
+          "mapMyCloud.cost.region": {
+            "type": "string",
+            "default": "",
+            "description": "Region if the code leaves it open, such as westeurope, eu-west-1 or europe-west4 (empty: eastus, us-east-1, us-central1)"
+          },
+          "mapMyCloud.cost.show": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show prices",
+            "order": 1
+          },
+          "mapMyCloud.cost.showInCode": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show the price above each resource in the code",
+            "order": 1
+          },
+          "mapMyCloud.cost.livePrices": {
+            "type": "boolean",
+            "default": true,
+            "description": "Use today's prices for Azure (off: the built-in price list, as for AWS and Google Cloud)",
+            "order": 2
+          },
+          "mapMyCloud.cost.usage": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "markdownDescription": "Monthly amounts for things billed by use, by resource address or type, for example `{\"azurerm_storage_account.images\": {\"storage_gb\": 500}}`. Easier to fill in next to the resource in the panel.",
+            "order": 3
+          }
+        }
+      },
+      {
+        "title": "Map",
+        "properties": {
+          "mapMyCloud.map.theme": {
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ],
+            "enumDescriptions": [
+              "Same as VS Code",
+              "Light",
+              "Dark"
+            ],
+            "description": "Theme",
+            "order": 0
+          },
+          "mapMyCloud.map.sizes": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show sizes and tiers",
+            "order": 1
+          },
+          "mapMyCloud.map.addresses": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show address ranges of networks",
+            "order": 2
+          },
+          "mapMyCloud.map.lines": {
+            "type": "boolean",
+            "default": true,
+            "description": "Draw lines between connected resources",
+            "order": 3
+          },
+          "mapMyCloud.map.leaveOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "Resource types to leave out",
+            "order": 4
+          }
+        }
+      },
+      {
+        "title": "Findings",
+        "properties": {
+          "mapMyCloud.findings.show": {
+            "type": "boolean",
+            "default": true,
+            "description": "Mark findings on the map",
+            "order": 0
+          },
+          "mapMyCloud.findings.from": {
+            "type": "string",
+            "default": "medium",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ],
+            "enumDescriptions": [
+              "Critical only",
+              "High and up",
+              "Medium and up",
+              "All"
+            ],
+            "description": "Mark from this severity",
+            "order": 1
+          },
+          "mapMyCloud.findings.tags": {
+            "type": "boolean",
+            "default": true,
+            "description": "Check for missing tags",
+            "order": 2
+          },
+          "mapMyCloud.findings.requiredTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              "environment",
+              "owner"
+            ],
+            "description": "Tags every resource needs",
+            "order": 3
+          }
+        }
+      },
+      {
+        "title": "Picture on save",
+        "properties": {
+          "mapMyCloud.picture.onSave": {
+            "type": "boolean",
+            "default": false,
+            "description": "Write the picture each time you save a file of the project",
+            "order": 0
+          },
+          "mapMyCloud.picture.file": {
+            "type": "string",
+            "default": "architecture.png",
+            "description": "File name, .png or .svg",
+            "order": 1
+          },
+          "mapMyCloud.picture.inProject": {
+            "type": "boolean",
+            "default": true,
+            "description": "Write it in the file's project (off: workspace folder)",
+            "order": 2
+          }
+        }
+      },
+      {
+        "title": "Icons",
+        "properties": {
+          "mapMyCloud.icons.statusBar": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show Map My Cloud in the status bar"
+          },
+          "mapMyCloud.icons.editor": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show the icon above open files"
+          }
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "map-my-cloud",
+          "title": "Map My Cloud",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "map-my-cloud": [
+        {
+          "id": "map-my-cloud.sidebar",
+          "name": "Map My Cloud",
+          "type": "webview",
+          "icon": "media/activity.svg"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "prices:azure": "node scripts/update-prices-azure.mjs",
+    "prices:aws": "node scripts/update-prices-aws.mjs",
+    "prices:google": "node scripts/update-prices-google.mjs",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2"
+  }
+}
