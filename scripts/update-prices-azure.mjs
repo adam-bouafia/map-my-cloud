@@ -58,11 +58,13 @@ async function p80(currency) {
     const res = await fetch(`https://prices.azure.com/api/retail/prices?currencyCode='${currency}'&$filter=${encodeURIComponent(filter)}`);
     return (await res.json()).Items[0].retailPrice;
 }
+const everywhere = encodeURIComponent("serviceName eq 'Storage' and productName eq 'Premium SSD Managed Disks' and meterName eq 'P10 LRS Disk' and priceType eq 'Consumption'");
+const places = [...new Set((await (await fetch(`https://prices.azure.com/api/retail/prices?$filter=${everywhere}`)).json()).Items.map(r => r.armRegionName))].sort();
 const usd = await p80('USD');
 const rates = {};
 for (const c of CURRENCIES) { rates[c] = Number((await p80(c) / usd).toFixed(6)); }
 console.log(rates);
 const rows = [...seen.values()].sort((a, b) => a.join('|') < b.join('|') ? -1 : 1);
-const file = gzipSync(JSON.stringify({ date: new Date().toISOString().slice(0, 10), regions: REGIONS, rates, rows }), { level: 9 });
+const file = gzipSync(JSON.stringify({ date: new Date().toISOString().slice(0, 10), regions: REGIONS, places, rates, rows }), { level: 9 });
 writeFileSync(new URL('../data/prices-azure.json.gz', import.meta.url), file);
 console.log(`${rows.length} prices, ${Math.round(file.length / 1024)} KB`);

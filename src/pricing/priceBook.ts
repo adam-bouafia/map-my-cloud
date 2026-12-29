@@ -13,7 +13,7 @@ import * as zlib from 'zlib';
 import type { Cloud } from '../terraform';
 
 interface PriceQuery { service: string; region: string; product?: string; armSku?: string; /** Reservations instead of pay-as-you-go. */ term?: boolean }
-export interface PriceRow { product: string; sku: string; meter: string; unit: string; price: number; from: number; years?: number }
+export interface PriceRow { product: string; sku: string; meter: string; unit: string; price: number; from: number; armSku?: string; years?: number }
 
 /** Thrown when live prices are needed and the API cannot be reached. */
 export class PricesUnavailable extends Error {}
@@ -23,7 +23,7 @@ const FRESH_MS = 7 * 24 * 3600 * 1000;
 const PARALLEL = 6;
 
 type SnapshotRow = [service: string, region: string, product: string, sku: string, meter: string, armSku: string, unit: string, price: number, from: number];
-interface Snapshot { date: string; regions: string[]; rates: Record<string, number>; rows: SnapshotRow[] }
+interface Snapshot { date: string; regions: string[]; /** Every region Azure has, also those without bundled prices. */ places?: string[]; rates: Record<string, number>; rows: SnapshotRow[] }
 interface Bundle { snapshot: Snapshot; index: Map<string, SnapshotRow[]> }
 type Cache = Record<string, { at: number; rows: PriceRow[] }>;
 const RATE_METER: PriceQuery = { service: 'Storage', region: 'eastus', product: 'Premium SSD Managed Disks' };
@@ -90,6 +90,12 @@ export class PriceBook {
     private async load(q: PriceQuery, key: string, currency: string): Promise<PriceRow[]> {
         const cloud = sellerOf(q.service);
         if (cloud !== 'azure' || !this.o.live) { this.seen(this.bundle(cloud).snapshot.date); return this.fromSnapshot(q); }
+        // Sizes and regions come from the user's code and can hold anything, so only names from Microsoft's own list are sent.
+        if (!this.bundle().snapshot.places!.includes(q.region) && !this.official(1, q.region)) { return []; }
+        if (q.product && !this.official(2, q.product) || q.armSku && !this.official(5, q.armSku)) {
+            const all = await this.rows({ ...q, product: undefined, armSku: undefined }, currency);
+            return all.filter(r => (!q.product || r.product === q.product) && (!q.armSku || r.armSku?.toLowerCase() === q.armSku.toLowerCase()));
+        }
         const cached = this.cache[key];
         if (cached && this.now() - cached.at < FRESH_MS) { this.seen(day(cached.at)); return cached.rows; }
         try {
@@ -110,14 +116,14 @@ export class PriceBook {
         const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
         const filter = [
             `serviceName eq ${quote(q.service)}`, `armRegionName eq ${quote(q.region)}`, `priceType eq '${q.term ? 'Reservation' : 'Consumption'}'`,
-            q.product && `productName eq ${quote(q.product)}`, q.armSku && `armSkuName eq ${quote(this.spelling(q.armSku))}`
+            q.product && `productName eq ${quote(this.official(2, q.product)!)}`, q.armSku && `armSkuName eq ${quote(this.official(5, q.armSku)!)}`
         ].filter(Boolean).join(' and ');
         const rows: PriceRow[] = [];
         let url: string | undefined = `${API}?currencyCode=${quote(currency)}&$filter=${encodeURIComponent(filter)}`;
         while (url) {
             const page = await this.get(url);
             for (const r of page.Items ?? []) {
-                rows.push({ product: r.productName, sku: r.skuName, meter: r.meterName, unit: r.unitOfMeasure, price: r.retailPrice, from: r.tierMinimumUnits, ...(r.reservationTerm ? { years: parseInt(r.reservationTerm) } : {}) });
+                rows.push({ product: r.productName, sku: r.skuName, meter: r.meterName, unit: r.unitOfMeasure, price: r.retailPrice, from: r.tierMinimumUnits, ...(r.armSkuName ? { armSku: r.armSkuName } : {}), ...(r.reservationTerm ? { years: parseInt(r.reservationTerm) } : {}) });
             }
             url = typeof page.NextPageLink === 'string' && page.NextPageLink.startsWith('https://prices.azure.com') ? page.NextPageLink : undefined;
         }
@@ -158,10 +164,10 @@ export class PriceBook {
             .map(([, , product, sku, meter, , unit, price, from]) => ({ product, sku, meter, unit, price, from }));
     }
 
-    /** The API compares SKU names case-sensitively, Terraform does not. */
-    private spelling(armSku: string): string {
-        const lower = armSku.toLowerCase();
-        return this.bundle().snapshot.rows.find(r => r[5].toLowerCase() === lower)?.[5] ?? armSku;
+    /** A region, product or size as Microsoft writes it, or undefined when it is not in its list. The API compares capitals, Terraform does not. */
+    private official(column: 1 | 2 | 5, name: string): string | undefined {
+        const lower = name.toLowerCase();
+        return this.bundle().snapshot.rows.find(r => r[column].toLowerCase() === lower)?.[column];
     }
 }
 
