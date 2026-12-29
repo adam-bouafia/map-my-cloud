@@ -207,7 +207,7 @@ class Deployment {
             case 'resourceid': case 'extensionresourceid': return soft((...a) => this.resourceId(a, name));
             case 'subscriptionresourceid': case 'tenantresourceid': return soft((...a) => { const t = a.findIndex(x => /^[\w.]+\.[\w.]+\//.test(String(x))); return t < 0 ? undefined : `${name[0] === 's' ? SUBSCRIPTION : ''}/providers/${pathOf(a[t], a.slice(t + 1).map(textOf).join('/'))}`; });
             case 'reference': return soft((of: any, _version?: any, full?: any) => this.reference(textOf(of), full === 'Full'));
-            case 'loadjsoncontent': case 'loadtextcontent': return (file: string) => { const text = fs.readFileSync(path.resolve(this.dir, file), 'utf8'); return name === 'loadtextcontent' ? text : JSON.parse(text); };
+            case 'loadjsoncontent': case 'loadtextcontent': return (file: string) => { const text = readCode(path.resolve(this.dir, file)); return name === 'loadtextcontent' ? text : JSON.parse(text); };
             default: return Object.prototype.hasOwnProperty.call(FUNCTIONS, name) ? FUNCTIONS[name] : undefined;
         }
     }
@@ -486,7 +486,7 @@ export function parameterFiles(file: string): string[] {
     const dir = path.dirname(file), base = path.basename(file).replace(/\.\w+$/, '');
     return fs.readdirSync(dir).filter(name => {
         if (name.endsWith('.bicepparam')) {
-            const using = /^\s*using\s+'([^']+)'/m.exec(fs.readFileSync(path.join(dir, name), 'utf8'))?.[1];
+            const using = /^\s*using\s+'([^']+)'/m.exec(readCode(path.join(dir, name)))?.[1];
             return !!using && path.resolve(dir, using) === file;
         }
         return /param/i.test(name) && name.endsWith('.json') && (name.startsWith(base) || /^(azuredeploy\.)?param/i.test(name)) && /deploymentParameters\.json/i.test(head(path.join(dir, name)));
