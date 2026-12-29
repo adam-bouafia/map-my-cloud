@@ -3,7 +3,7 @@
   "displayName": "Map My Cloud: Cost Calculator",
   "description": "A map of the Azure, AWS and Google Cloud infrastructure in your Terraform, Bicep or ARM code, with its cost per month. Data: when you open or save such a file, open the map or change a setting, it asks prices.azure.com (Microsoft, United States) by itself for Azure prices and the exchange rate. It sends service, region, currency and size names, no code. Microsoft sees your IP address, which is not anonymised; how long it is kept is in its privacy statement (privacy.microsoft.com). The answers stay on your computer and are used for seven days; the author receives nothing. You can turn it off.",
   "version": "0.1.0",
-  "publisher": "adam-bouafia",
+  "publisher": "Bouafia-Adam",
   "icon": "media/icon.png",
   "repository": {
     "type": "git",
@@ -37,6 +37,12 @@
     "onStartupFinished"
   ],
   "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Code can point to other files on your computer, so Map My Cloud waits until you trust the folder."
+    }
+  },
   "contributes": {
     "icons": {
       "map-my-cloud": {
@@ -378,5 +384,8 @@
   },
   "dependencies": {
     "@resvg/resvg-wasm": "2.6.2"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8"
   }
 }
