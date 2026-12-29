@@ -602,7 +602,12 @@ const RULES: Record<string, Rule> = {
         const sku = c.str('sku', 'PerGB2018');
         if (sku === 'Free') { return { free: 'Free tier' }; }
         if (!/^pergb2018$/i.test(sku)) { throw new NotPriceable(`No price rule for ${sku}`); }
-        return { lines: [{ label: 'Logs ingested (GB)', service: 'Log Analytics', product: 'Log Analytics', sku: 'Analytics Logs', meter: 'Analytics Logs Data Ingestion', qty: 0, usage: 'ingested_gb' }] };
+        const logs = { service: 'Log Analytics', product: 'Log Analytics', sku: 'Analytics Logs', qty: 0 };
+        const lines = [{ ...logs, label: 'Logs ingested (GB)', meter: 'Analytics Logs Data Ingestion', usage: 'ingested_gb' }];
+        // 31 days are included in the price of the logs. The line also shows when the number of days is not known yet.
+        const days = c.raw('retention_in_days') ?? 30;
+        if (!(Number(known(days)) <= 31)) { lines.push({ ...logs, label: 'Logs kept after day 31 (GB)', meter: 'Analytics Logs Data Retention', usage: 'stored_gb' }); }
+        return { lines };
     },
     key_vault: c => {
         const sku = /premium/i.test(c.str('sku_name')) ? 'Premium' : 'Standard';
